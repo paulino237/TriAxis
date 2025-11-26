@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TriAxis Demo</title>
+    <style>
+      html, body { margin:0; padding:0; height:100%; background:#0d1117; color:#c9d1d9; }
+      .hero { height:120vh; display:flex; align-items:center; justify-content:center; }
+      .canvas-wrap { position:sticky; top:0; height:100vh; }
+      canvas { width:100%; height:100%; display:block; }
+      .section { height:120vh; display:flex; align-items:center; justify-content:center; font:600 20px/1.4 system-ui; }
+      .panel { max-width:800px; padding:20px; background:#161b22; border-radius:12px; box-shadow:0 0 40px rgba(0,0,0,0.4); }
+    </style>
+  </head>
+  <body>
+    <div class="hero">
+      <div class="panel">Scroll down to travel through the 3D scene</div>
+    </div>
+    <div class="canvas-wrap">
+      <canvas id="canvas"></canvas>
+      <div id="controls" style="position:absolute;top:16px;left:16px;display:flex;gap:8px;flex-wrap:wrap;">
+        <button data-action="pulse">Pulse</button>
+        <button data-action="shake">Shake</button>
+        <button data-action="hover">Hover</button>
+        <button data-action="bounce">Bounce</button>
+        <button data-action="spin">Spin</button>
+        <button data-action="fadeIn">Fade In Image</button>
+        <button data-action="colorFlash">Color Flash</button>
+        <button data-action="popIn">Pop In</button>
+        <button data-action="popOut">Pop Out</button>
+        <button data-action="timeline">Timeline</button>
+        <button data-action="spring">Spring</button>
+        <button data-action="bezier">Bezier</button>
+        <select id="easeSelect">
+          <option value="sineInOut">sineInOut</option>
+          <option value="quadOut">quadOut</option>
+          <option value="cubicInOut">cubicInOut</option>
+          <option value="elasticOut">elasticOut</option>
+          <option value="bounceOut">bounceOut</option>
+        </select>
+        <span id="fps" style="margin-left:8px;min-width:60px;display:inline-block">FPS</span>
+      </div>
+      <div id="label" style="position:absolute;top:16px;right:16px;background:rgba(22,27,34,0.8);padding:10px 14px;border-radius:10px;font:600 14px/1.4 system-ui;">Ready</div>
+      <button id="nextDemo" style="position:absolute;bottom:16px;right:16px;padding:10px 14px;border-radius:10px;background:#238636;color:#fff;border:none;">Next demo</button>
+    </div>
+    <div class="section">
+      <div class="panel">Section 2 — Parallax image and bouncing cube</div>
+    </div>
+    <div class="section">
+      <div class="panel">Section 3 — Camera rails</div>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+  </html>

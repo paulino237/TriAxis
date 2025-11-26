@@ -1,0 +1,33 @@
+{
+  "name": "triaxis",
+  "version": "1.0.0",
+  "description": "TriAxis is a JavaScript/TypeScript library designed to make integrating 3D animations and visualizations into web and mobile applications extremely simple and fast. It serves as a lightweight abstraction layer on top of the Three.js engine to hide the complexity of initialization and rendering.",
+  "main": "dist/index.js",
+  "type": "module",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "dev:examples": "vite",
+    "build:examples": "vite build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/paulino237/TriAxis.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/paulino237/TriAxis/issues"
+  },
+  "homepage": "https://github.com/paulino237/TriAxis#readme",
+  "dependencies": {
+    "three": "^0.181.2"
+  },
+  "devDependencies": {
+    "@types/three": "^0.181.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.4"
+  }
+}
