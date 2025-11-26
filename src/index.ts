@@ -3,10 +3,10 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { easing, EasingFn } from './animations/easing';
 import { Timeline } from './animations/timeline';
-import { pulse, shake, float, fadeIn, fadeOut, spin, hover, bounce, colorFlash, popIn, popOut } from './animations/presets';
+import { pulse, shake, float, fadeIn, fadeOut, spin, hover, bounce, colorFlash, popIn, popOut, tilt, zoomPulse, flip } from './animations/presets';
 import { followPath } from './animations/path';
 import { ScrollAnimator } from './scroll/animator';
-import { scrollParallax, scrollReveal, cameraSections, cameraRail } from './scroll/presets';
+import { scrollParallax, scrollReveal, cameraSections, cameraRail, imageDepth } from './scroll/presets';
 
 type CameraKind = 'perspective' | 'orthographic';
 
@@ -244,7 +244,7 @@ class TriAxisScene {
     this.mouse.set(x, y);
     this.raycaster.setFromCamera(this.mouse, this.camera);
     const objs = Array.from(this.clickHandlers.keys());
-    const intersects = this.raycaster.intersectObjects(objs, false);
+    const intersects = this.raycaster.intersectObjects(objs, true);
     if (intersects.length) {
       const it = intersects[0].object;
       const info = this.clickHandlers.get(it);
@@ -284,21 +284,23 @@ class TriAxisScene {
       a.obj.scale.set(ns * a.start.sx, ns * a.start.sy, ns * a.start.sz);
       a.obj.rotation.set(rx, ry, rz);
       if (a.end.opacity !== undefined) {
-        const mat: any = (a.obj as any).material;
-        if (mat) {
-          const so = a.start.opacity ?? (typeof mat.opacity === 'number' ? mat.opacity : 1);
+        const materials = this.getMaterials(a.obj);
+        for (const m of materials) {
+          const so = a.start.opacity ?? (typeof (m as any).opacity === 'number' ? (m as any).opacity : 1);
           const no = so + ((a.end.opacity as number) - so) * k;
-          mat.transparent = true;
-          mat.opacity = no;
+          (m as any).transparent = true;
+          (m as any).opacity = no;
         }
       }
       if (a.end.color !== undefined) {
-        const mat: any = (a.obj as any).material;
-        if (mat && mat.color) {
-          const sc = a.start.color ?? mat.color.clone();
-          const ec = new Color(a.end.color as string);
-          const nc = sc.clone().lerp(ec, k);
-          mat.color.set(nc);
+        const materials = this.getMaterials(a.obj);
+        for (const m of materials) {
+          if ((m as any).color) {
+            const sc = a.start.color ?? (m as any).color.clone();
+            const ec = new Color(a.end.color as string);
+            const nc = sc.clone().lerp(ec, k);
+            (m as any).color.set(nc);
+          }
         }
       }
       a.onUpdate && a.onUpdate(tnorm);
@@ -455,21 +457,31 @@ class TriAxisScene {
       obj.scale.set(ns * start.sx, ns * start.sy, ns * start.sz);
       obj.rotation.set(rx, ry, rz);
       if (target.opacity !== undefined) {
-        const mat: any = (obj as any).material;
-        if (mat) {
-          mat.transparent = true;
-          mat.opacity = target.opacity;
+        for (const m of this.getMaterials(obj)) {
+          (m as any).transparent = true;
+          (m as any).opacity = target.opacity as number;
         }
       }
       if (target.color !== undefined) {
-        const mat: any = (obj as any).material;
-        if (mat && mat.color) mat.color.set(target.color);
+        for (const m of this.getMaterials(obj)) {
+          if ((m as any).color) (m as any).color.set(target.color as string);
+        }
       }
       return Promise.resolve();
     }
     return new Promise<void>(resolve => {
       this.animations.push({ obj, start, baseStart: start, end: target, t: 0, d: dur, easing: ease, delay: (target.delay ?? 0) / 1000, repeat: target.repeat ?? 0, yoyo: target.yoyo ?? false, started: false, onStart: target.onStart, onUpdate: target.onUpdate, onComplete: target.onComplete, resolve });
     });
+  }
+
+  private getMaterials(obj: Object3D) {
+    const mats: any[] = [];
+    const visit = (o: any) => {
+      if (o.material) mats.push(o.material);
+      if (o.children) for (const c of o.children) visit(c);
+    };
+    visit(obj as any);
+    return mats;
   }
 
   cancelTweens(obj?: Object3D) {
@@ -667,21 +679,50 @@ class TriAxisScene {
     });
   }
 
-  addImage(url: string, params: { size?: number; position?: [number, number, number]; id?: string } = {}) {
+  addImage(url: string, params: { size?: number; position?: [number, number, number]; id?: string; doubleSide?: boolean; backTexture?: string; backTint?: string } = {}) {
     return new Promise<ObjectHandle>((resolve, reject) => {
-      this.textureLoader.load(url, tex => {
+      const loadTex = (u: string) => new Promise<any>((res, rej) => this.textureLoader.load(u, t => res(t), undefined, rej));
+      loadTex(url).then(async tex => {
         const size = params.size ?? 1;
         const aspect = tex.image && tex.image.width ? tex.image.width / tex.image.height : 1;
         const geom = new PlaneGeometry(size * aspect, size);
-        const mat = new MeshPhongMaterial({ map: tex, transparent: true });
-        const mesh = new Mesh(geom, mat);
         const pos = params.position ?? [0, 0, 0];
-        mesh.position.set(pos[0], pos[1], pos[2]);
         const id = params.id ?? `image-${cryptoRandom()}`;
-        mesh.name = id;
-        this.scene.add(mesh);
-        resolve(new ObjectHandle(mesh, this, id));
-      }, undefined, err => reject(err));
+
+        if (params.backTexture || params.backTint) {
+          const group = new Object3D();
+          const frontMat = new MeshPhongMaterial({ map: tex, transparent: true, side: 0 });
+          const front = new Mesh(geom, frontMat);
+          front.name = id + '-front';
+          front.position.set(0, 0, 0);
+          group.add(front);
+
+          let backMat: MeshPhongMaterial;
+          if (params.backTexture) {
+            const backTex = await loadTex(params.backTexture);
+            backMat = new MeshPhongMaterial({ map: backTex, transparent: true, side: 0 });
+          } else {
+            backMat = new MeshPhongMaterial({ color: params.backTint ?? '#111111', transparent: true, side: 0 });
+          }
+          const back = new Mesh(geom, backMat);
+          back.name = id + '-back';
+          back.rotation.y = Math.PI;
+          back.position.set(0, 0, 0);
+          group.add(back);
+
+          group.position.set(pos[0], pos[1], pos[2]);
+          group.name = id;
+          this.scene.add(group);
+          resolve(new ObjectHandle(group, this, id));
+        } else {
+          const mat = new MeshPhongMaterial({ map: tex, transparent: true, side: (params.doubleSide ?? true) ? 2 : 0 });
+          const mesh = new Mesh(geom, mat);
+          mesh.position.set(pos[0], pos[1], pos[2]);
+          mesh.name = id;
+          this.scene.add(mesh);
+          resolve(new ObjectHandle(mesh, this, id));
+        }
+      }).catch(err => reject(err));
     });
   }
 }
@@ -714,6 +755,9 @@ export const TriAxis = {
     colorFlash,
     popIn,
     popOut,
+    tilt,
+    zoomPulse,
+    flip,
     followPath,
     Timeline
   },
@@ -722,7 +766,8 @@ export const TriAxis = {
     parallax: scrollParallax,
     reveal: scrollReveal,
     cameraSections,
-    cameraRail
+    cameraRail,
+    imageDepth
   },
   configure(config: Partial<{ tween: Partial<{ duration: number; easing: EasingFn }> }>) {
     if (config.tween) {

@@ -41,3 +41,7 @@ export function cameraRail(scene: any, animator: ScrollAnimator, points: Array<[
     scene.dollyTo([x, y, z], 0);
   });
 }
+
+export function imageDepth(animator: ScrollAnimator, handle: ObjectHandle, depth: number, range: [number, number] = [0, 1], easing?: EasingFn) {
+  return animator.map(handle, { from: { z: 0 }, to: { z: depth }, range, easing });
+}

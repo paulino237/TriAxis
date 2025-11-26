@@ -68,3 +68,31 @@ export function popOut(handle: ObjectHandle, duration = 500, opts?: { overshoot?
   const efade = opts?.easingFade ?? easing.quadIn;
   return handle.scaleTo(overshoot, duration * 0.3, eup).then(() => handle.fadeTo(0, duration * 0.7, efade));
 }
+
+export function tilt(handle: ObjectHandle, angle = 0.25, duration = 600, opts?: { axis?: 'x' | 'y' | 'z'; easing?: EasingFn }) {
+  const axis = opts?.axis ?? 'x';
+  const ease = opts?.easing ?? easing.sineInOut;
+  const toA = axis === 'x' ? { rotX: angle } : axis === 'y' ? { rotY: angle } : { rotZ: angle };
+  const backA = axis === 'x' ? { rotX: 0 } : axis === 'y' ? { rotY: 0 } : { rotZ: 0 };
+  return handle.rotateTo({ ...toA, duration: duration / 2, easing: ease }).then(() => handle.rotateTo({ ...backA, duration: duration / 2, easing: ease }));
+}
+
+export function zoomPulse(handle: ObjectHandle, scale = 1.2, opacity = 1, duration = 800, opts?: { easingIn?: EasingFn; easingOut?: EasingFn }) {
+  const ein = opts?.easingIn ?? easing.sineOut;
+  const eout = opts?.easingOut ?? easing.sineIn;
+  return handle.scaleTo(scale, duration * 0.4, ein)
+    .then(() => handle.fadeTo(opacity, duration * 0.2, ein))
+    .then(() => handle.scaleTo(1, duration * 0.4, eout));
+}
+
+export function flip(handle: ObjectHandle, duration = 800, opts?: { axis?: 'x' | 'y' | 'z'; holdMs?: number; easing?: EasingFn }) {
+  const axis = opts?.axis ?? 'y';
+  const easingFn = opts?.easing ?? easing.cubicInOut;
+  const hold = opts?.holdMs ?? 250;
+  const toProps: any = { duration: duration / 2, easing: easingFn };
+  const backProps: any = { duration: duration / 2, easing: easingFn };
+  if (axis === 'x') { toProps.rotX = Math.PI; backProps.rotX = 0; }
+  else if (axis === 'z') { toProps.rotZ = Math.PI; backProps.rotZ = 0; }
+  else { toProps.rotY = Math.PI; backProps.rotY = 0; }
+  return handle.rotateTo(toProps).then(() => new Promise<void>(res => setTimeout(res, hold))).then(() => handle.rotateTo(backProps));
+}
